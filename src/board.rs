@@ -106,10 +106,10 @@ impl PType {
     pub fn score(&self) -> i32 {
         match self {
             PType::Pawn => 100,
-            PType::Rook => 500,
-            PType::Knight => 300,
-            PType::Bishop => 300,
-            PType::Queen => 900,
+            PType::Knight => 316,
+            PType::Bishop => 328,
+            PType::Rook => 493,
+            PType::Queen => 982,
             PType::King => 0,
         }
     }
