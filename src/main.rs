@@ -33,8 +33,8 @@ use crate::tt::TT;
 include!(concat!(env!("OUT_DIR"), "/tables.rs"));
 
 fn main() {
-    // start_uci();
-    debug();
+    start_uci();
+    // debug();
     // launch_perft();
 }
 

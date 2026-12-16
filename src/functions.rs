@@ -121,25 +121,21 @@ pub fn score_move(state: &State, m: Move, tt_move: Option<Move>) -> i32 {
 
     let position_buf = match state.pieces_list[from] {
         Some(p) => {
-            if p.white {
-                match p._type {
-                    PType::Pawn => WHITE_PAWN[from],
-                    PType::Rook => WHITE_ROOK[from],
-                    PType::Bishop => WHITE_BISHOP[from],
-                    PType::Queen => WHITE_QUEEN[from],
-                    PType::King => WHITE_KING[from],
-                    PType::Knight => WHITE_KNIGHT[from],
-                }
-            } else {
-                match p._type {
-                    PType::Pawn => BLACK_PAWN[from],
-                    PType::Rook => BLACK_ROOK[from],
-                    PType::Bishop => BLACK_BISHOP[from],
-                    PType::Queen => BLACK_QUEEN[from],
-                    PType::King => BLACK_KING[from],
-                    PType::Knight => BLACK_KNIGHT[from],
-                }
-            }
+            let table = match (p.white, p._type) {
+                (true, PType::Pawn) => &WHITE_PAWN,
+                (true, PType::Knight) => &WHITE_KNIGHT,
+                (true, PType::Bishop) => &WHITE_BISHOP,
+                (true, PType::Rook) => &WHITE_ROOK,
+                (true, PType::Queen) => &WHITE_QUEEN,
+                (true, PType::King) => &WHITE_KING,
+                (false, PType::Pawn) => &BLACK_PAWN,
+                (false, PType::Knight) => &BLACK_KNIGHT,
+                (false, PType::Bishop) => &BLACK_BISHOP,
+                (false, PType::Rook) => &BLACK_ROOK,
+                (false, PType::Queen) => &BLACK_QUEEN,
+                (false, PType::King) => &BLACK_KING,
+            };
+            table[to] - table[from]
         }
         None => 0,
     };
