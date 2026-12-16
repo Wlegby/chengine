@@ -153,6 +153,64 @@ impl State {
         state
     }
 
+    pub fn is_draw(&self) -> bool {
+        if (self.white.pawn
+            | self.black.pawn
+            | self.white.rook
+            | self.black.rook
+            | self.white.queen
+            | self.black.queen)
+            != 0
+        {
+            return false;
+        }
+
+        let knights = self.white.knight | self.black.knight;
+        let bishops = self.white.bishop | self.black.bishop;
+        let minor_count = (knights | bishops).count_ones();
+
+        if minor_count <= 1 {
+            return true;
+        }
+
+        if knights == 0 {
+            const LIGHT_SQUARES: u64 = 0x55AA_55AA_55AA_55AA;
+            const DARK_SQUARES: u64 = 0xAA55_AA55_AA55_AA55;
+            if (bishops & LIGHT_SQUARES) == 0 || (bishops & DARK_SQUARES) == 0 {
+                return true;
+            }
+        }
+
+        false
+    }
+
+    // No possible forced mate, but possible if blunder
+    pub fn is_practical_draw(&self) -> bool {
+        if (self.white.pawn
+            | self.black.pawn
+            | self.white.rook
+            | self.black.rook
+            | self.white.queen
+            | self.black.queen)
+            != 0
+        {
+            return false;
+        }
+
+        let w_minors = (self.white.knight | self.white.bishop).count_ones();
+        let b_minors = (self.black.knight | self.black.bishop).count_ones();
+
+        if w_minors <= 1 && b_minors <= 1 {
+            return true;
+        }
+
+        if (self.white.bishop | self.black.bishop) == 0 && (w_minors + b_minors) == 2 {
+            return true;
+        }
+
+        false
+    }
+
     pub fn is_threefold_repetition(&self) -> bool {
         // if less than 4 moves it's impossible
         if self.history_idx < 4 {
@@ -218,8 +276,7 @@ impl State {
         hash
     }
     pub fn evaluate(&self) -> i32 {
-        if self.is_threefold_repetition() {
-            // 0 for a draw
+        if self.is_threefold_repetition() || self.is_draw() || self.is_practical_draw() {
             return 0;
         }
 

@@ -38,6 +38,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::_pext_u64;
+use std::time::Instant;
 
 #[repr(C, packed)]
 struct BookEntry {
@@ -162,14 +163,19 @@ pub fn search(
     tt: &mut TT,
     nodes: &mut u64,
     is_root: bool,
+    deadline: Instant,
 ) -> (Option<Move>, i32) {
     *nodes += 1;
+
+    if (*nodes & 2047) == 0 && Instant::now() >= deadline {
+        stop_flag.store(true, Ordering::Relaxed);
+    }
 
     if stop_flag.load(Ordering::Relaxed) {
         return (None, state.evaluate());
     }
 
-    if state.half_move_clock >= 99 || state.is_threefold_repetition() {
+    if state.half_move_clock >= 99 || state.is_threefold_repetition() || state.is_draw() {
         return (None, 0);
     }
 
@@ -259,6 +265,7 @@ pub fn search(
                 tt,
                 nodes,
                 false,
+                deadline,
             )
             .1;
 
@@ -273,6 +280,7 @@ pub fn search(
                     tt,
                     nodes,
                     false,
+                    deadline,
                 )
                 .1;
             }
@@ -286,6 +294,7 @@ pub fn search(
                 tt,
                 nodes,
                 false,
+                deadline,
             )
             .1;
         }

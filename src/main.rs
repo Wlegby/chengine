@@ -205,6 +205,7 @@ fn start_uci() {
 
                         let mut depth = 0;
                         let time_start = Instant::now();
+                        let deadline = time_start + target_time;
                         let mut nodes = 0;
 
                         while depth < max_depth {
@@ -217,6 +218,7 @@ fn start_uci() {
                                 &mut locked_tt,
                                 &mut nodes,
                                 true,
+                                deadline,
                             );
 
                             // If we were interrupted by a `stop` command, discard the
@@ -284,7 +286,7 @@ fn start_uci() {
 }
 
 fn calculate_endgame_time(time_control: &Option<UciTimeControl>, is_white: bool) -> Duration {
-    const MAX_ENDGAME_TIME: Duration = Duration::from_secs(10);
+    const MAX_ENDGAME_TIME: Duration = Duration::from_secs(15);
     const FALLBACK_TIME: Duration = Duration::from_millis(2000);
 
     match time_control {
