@@ -138,7 +138,12 @@ fn start_uci() {
             UciMessage::Go { .. } => {
                 if num_moves == 0 && !tree_search {
                     let mut rng = rand::rng();
-                    let m = *["e4", "d4"].choose(&mut rng).unwrap_or(&"e4");
+                    let m = *[
+                        "g1f3", "c2c4", "g2g3", "b2b3", "f2f4", "b1c3", "b2b4", "e2e3", "a2a3",
+                        "d2d3", "e2e4", "d2d4",
+                    ]
+                    .choose(&mut rng)
+                    .unwrap_or(&"e2e4");
 
                     println!("bestmove {m}");
                 } else if num_moves <= 15 && !tree_search {
