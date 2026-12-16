@@ -11,7 +11,7 @@ pub enum TTFlag {
 #[derive(Default, Debug, Clone, Copy)]
 pub struct TTEntry {
     pub hash: u64,
-    pub depth: u8,
+    pub depth: u32,
     pub flag: TTFlag,
     pub score: i32,
     pub best_move: Move,

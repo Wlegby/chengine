@@ -174,8 +174,6 @@ fn start_uci() {
                         Duration::from_millis(1800)
                     };
 
-                    dbg!(target_time);
-
                     // Spawn a new thread for the search
                     thread::spawn(move || {
                         let mut rng = rand::rng();
@@ -219,6 +217,7 @@ fn start_uci() {
                                 &mut nodes,
                                 true,
                                 deadline,
+                                0,
                             );
 
                             // If we were interrupted by a `stop` command, discard the
@@ -233,7 +232,7 @@ fn start_uci() {
                                 final_eval = eval;
 
                                 // print the info
-                                let score_string = format_uci_score(final_eval, depth);
+                                let score_string = format_uci_score(final_eval);
                                 let move_str = move_to_uci(m);
                                 let dt = Instant::now() - time_start;
 

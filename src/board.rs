@@ -334,19 +334,19 @@ impl State {
         black_count += self.black.castled;
 
         if self.endgame > 0.6 {
-            let endgame_white = king_to_corner_endgame(
-                self.white.king.trailing_zeros() as usize,
-                self.black.king.trailing_zeros() as usize,
-                self.endgame,
-            );
-
-            let endgame_black = king_to_corner_endgame(
-                self.black.king.trailing_zeros() as usize,
-                self.white.king.trailing_zeros() as usize,
-                self.endgame,
-            );
-            white_count += endgame_white;
-            black_count += endgame_black;
+            if white_count > black_count + 200 {
+                white_count += king_to_corner_endgame(
+                    self.white.king.trailing_zeros() as usize,
+                    self.black.king.trailing_zeros() as usize,
+                    self.endgame,
+                );
+            } else if black_count > white_count + 200 {
+                black_count += king_to_corner_endgame(
+                    self.black.king.trailing_zeros() as usize,
+                    self.white.king.trailing_zeros() as usize,
+                    self.endgame,
+                );
+            }
         }
 
         let (own, other) = if self.white_to_move {
@@ -687,7 +687,7 @@ impl State {
         let all_pieces = white.all | black.all;
 
         let white_to_move = to_move == "w";
-        let endgame = 1. - ((pieces.len() as f32 - 3.).max(0.) / 30.);
+        let endgame = 1. - ((all_pieces.count_ones() as f32 - 3.).max(0.) / 30.);
 
         Self {
             white,

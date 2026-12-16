@@ -77,22 +77,19 @@ pub fn lookup_move(current_zobrist_hash: u64) -> Option<u16> {
 }
 
 pub fn king_to_corner_endgame(king_square: usize, other_king_square: usize, endgame: f32) -> i32 {
-    let mut eval = 0;
-
     let (self_x, self_y) = (king_square as i32 % 8, king_square as i32 / 8);
     let (other_x, other_y) = (other_king_square as i32 % 8, other_king_square as i32 / 8);
 
+    // more important to bring to edge
     let dst_center_x = (3 - other_x).max(other_x - 4);
     let dst_center_y = (3 - other_y).max(other_y - 4);
     let tot_dist = dst_center_x + dst_center_y;
-    eval += tot_dist;
 
-    let dist_kings_x = (self_x - other_x).abs();
-    let dist_kings_y = (self_y - other_y).abs();
-    let tot_dist_kings = dist_kings_x + dist_kings_y;
-    eval += (14 - tot_dist_kings) * 10;
+    // less important to bring together
+    let tot_dist_kings = (self_x - other_x).abs() + (self_y - other_y).abs();
 
-    (eval as f32 * endgame * 5.) as i32
+    let eval = tot_dist * 10 + (14 - tot_dist_kings) * 4;
+    (eval as f32 * endgame * 2.0) as i32
 }
 
 pub fn score_move(state: &State, m: Move, tt_move: Option<Move>) -> i32 {
@@ -156,7 +153,7 @@ pub fn score_move(state: &State, m: Move, tt_move: Option<Move>) -> i32 {
 
 pub fn search(
     mut state: State,
-    depth: u8,
+    depth: u32,
     mut alpha: i32,
     mut beta: i32,
     stop_flag: &AtomicBool,
@@ -164,6 +161,7 @@ pub fn search(
     nodes: &mut u64,
     is_root: bool,
     deadline: Instant,
+    ply: u32,
 ) -> (Option<Move>, i32) {
     *nodes += 1;
 
@@ -214,8 +212,10 @@ pub fn search(
     };
 
     if scored_moves.is_empty() {
+        // Inside search(), when checkmated:
+        const MATE_SCORE: i32 = 2_000_000_000;
         let score = if board.king & other.attacks != 0 {
-            -(2_000_000_000 + depth as i32)
+            -(MATE_SCORE - ply as i32)
         } else {
             0
         };
@@ -266,6 +266,7 @@ pub fn search(
                 nodes,
                 false,
                 deadline,
+                ply + 1,
             )
             .1;
 
@@ -281,6 +282,7 @@ pub fn search(
                     nodes,
                     false,
                     deadline,
+                    ply + 1,
                 )
                 .1;
             }
@@ -295,6 +297,7 @@ pub fn search(
                 nodes,
                 false,
                 deadline,
+                ply + 1,
             )
             .1;
         }
@@ -638,19 +641,17 @@ pub fn fen_positions_to_bitboards(
     (white, black)
 }
 
-pub fn format_uci_score(score: i32, depth: u8) -> String {
-    let mate_threshold = 900_000; // example threshold
-    if score > mate_threshold {
-        // Engine is delivering mate.
-        // distance-from-root (ply) in your search function.
-        let mate_in = (score - 2_000_000_000 + 1) / 2;
-        format!("mate {}", 4 - mate_in.abs())
-    } else if score < -mate_threshold {
-        // Engine is getting mated.
-        let mate_in = (-score - 2_000_000_000 + 1) / 2;
-        format!("mate -{}", 4 - mate_in.abs())
+pub fn format_uci_score(score: i32) -> String {
+    const MATE_SCORE: i32 = 2_000_000_000;
+    const MATE_THRESHOLD: i32 = 1_900_000_000;
+
+    if score > MATE_THRESHOLD {
+        let plies = MATE_SCORE - score;
+        format!("mate {}", (plies + 1) / 2)
+    } else if score < -MATE_THRESHOLD {
+        let plies = MATE_SCORE + score;
+        format!("mate -{}", (plies + 1) / 2)
     } else {
-        // Standard positional centipawn score
         format!("cp {}", score)
     }
 }
