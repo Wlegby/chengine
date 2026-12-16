@@ -136,7 +136,12 @@ fn start_uci() {
                 is_self_white = state.white_to_move;
             }
             UciMessage::Go { .. } => {
-                if num_moves <= 15 && !tree_search {
+                if num_moves == 0 && !tree_search {
+                    let mut rng = rand::rng();
+                    let m = *["e4", "d4"].choose(&mut rng).unwrap_or(&"e4");
+
+                    println!("bestmove {m}");
+                } else if num_moves <= 15 && !tree_search {
                     if let Some(m) = lookup_move(state.hash) {
                         println!("info depth 0 score 0 pv {}", move_to_uci(m));
                         println!("bestmove {}", move_to_uci(m));
