@@ -26,7 +26,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
-use vampirc_uci::{parse_one, UciMessage};
+use vampirc_uci::{parse_one, UciMessage, UciTimeControl};
 
 use crate::tt::TT;
 
@@ -80,6 +80,7 @@ fn start_uci() {
     let mut is_self_white = true;
     let mut num_moves = 0;
     let mut tree_search = false;
+    let mut default_startposition = true;
 
     // Create a shared atomic flag to signal when to stop searching
     let stop_search = Arc::new(AtomicBool::new(false));
@@ -117,6 +118,7 @@ fn start_uci() {
                 // Update your internal board.
                 // If the GUI sends a custom FEN, load it. Otherwise, load startpos.
                 if let Some(custom_fen) = fen {
+                    default_startposition = false;
                     state = State::from_fen(&custom_fen.to_string());
                 } else if startpos {
                     state = State::default();
@@ -135,8 +137,8 @@ fn start_uci() {
 
                 is_self_white = state.white_to_move;
             }
-            UciMessage::Go { .. } => {
-                if num_moves == 0 && !tree_search {
+            UciMessage::Go { time_control, .. } => {
+                if num_moves == 0 && !tree_search && default_startposition {
                     let mut rng = rand::rng();
                     let m = *[
                         "g1f3", "c2c4", "g2g3", "b2b3", "f2f4", "b1c3", "b2b4", "e2e3", "a2a3",
@@ -160,13 +162,19 @@ fn start_uci() {
                 if tree_search {
                     let mut state_clone = state.clone();
                     let stop_search_clone = Arc::clone(&stop_search);
-
                     // Reset the stop flag
                     stop_search_clone.store(false, Ordering::Relaxed);
-
                     let tt_clone = Arc::clone(&tt);
-
                     let mut max_depth = if state.endgame > 0.75 { 8 } else { 7 };
+
+                    let target_time = if state.endgame > 0.6 {
+                        calculate_endgame_time(&time_control, state.white_to_move)
+                    // adjust turn field name
+                    } else {
+                        Duration::from_millis(1800)
+                    };
+
+                    dbg!(target_time);
 
                     // Spawn a new thread for the search
                     thread::spawn(move || {
@@ -222,10 +230,6 @@ fn start_uci() {
                                 best_move = Some(m);
                                 final_eval = eval;
 
-                                if final_eval >= 900_000 {
-                                    break;
-                                }
-
                                 // print the info
                                 let score_string = format_uci_score(final_eval, depth);
                                 let move_str = move_to_uci(m);
@@ -239,12 +243,16 @@ fn start_uci() {
                                     nodes,
                                     move_str
                                 );
+
+                                if final_eval >= 900_000 {
+                                    break;
+                                }
                             }
 
                             if depth == max_depth - 1 {
-                                let dt = Instant::now() - time_start;
+                                let dt = time_start.elapsed();
                                 // extend max_depth if it didn't take long enough
-                                if dt < Duration::from_millis(1800) {
+                                if dt < target_time {
                                     max_depth += 1;
                                 }
                             }
@@ -272,5 +280,52 @@ fn start_uci() {
             }
             _ => {}
         }
+    }
+}
+
+fn calculate_endgame_time(time_control: &Option<UciTimeControl>, is_white: bool) -> Duration {
+    const MAX_ENDGAME_TIME: Duration = Duration::from_secs(10);
+    const FALLBACK_TIME: Duration = Duration::from_millis(2000);
+
+    match time_control {
+        Some(UciTimeControl::TimeLeft {
+            white_time,
+            black_time,
+            white_increment,
+            black_increment,
+            moves_to_go,
+        }) => {
+            let remaining = if is_white { *white_time } else { *black_time };
+            let increment = if is_white {
+                *white_increment
+            } else {
+                *black_increment
+            };
+
+            let Some(rem) = remaining else {
+                return FALLBACK_TIME;
+            };
+
+            // Note: vampirc-uci uses chrono::Duration; convert to std::time::Duration
+            let rem_ms = rem.num_milliseconds().max(0) as u64;
+            let inc_ms = increment
+                .map(|i| i.num_milliseconds().max(0) as u64)
+                .unwrap_or(0);
+
+            // Use moves_to_go if provided, otherwise assume ~20 moves left in endgame (5% of time)
+            let mtg = moves_to_go.unwrap_or(20).max(1) as u64;
+
+            // Allocate (1 / mtg) of remaining time + half the increment
+            let allocated_ms = (rem_ms / mtg) + (inc_ms / 2);
+
+            // Never spend more than 80% of remaining time or 10 seconds
+            let safe_cap_ms = (rem_ms * 80) / 100;
+            Duration::from_millis(allocated_ms.min(safe_cap_ms)).min(MAX_ENDGAME_TIME)
+        }
+        Some(UciTimeControl::MoveTime(mt)) => {
+            let ms = mt.num_milliseconds().max(0) as u64;
+            Duration::from_millis(ms).min(MAX_ENDGAME_TIME)
+        }
+        _ => FALLBACK_TIME,
     }
 }

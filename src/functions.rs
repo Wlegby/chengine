@@ -243,13 +243,14 @@ pub fn search(
         let is_quiet = state.pieces_list[(m as usize & 0b111111_000000) >> 6].is_none()
             && (m as usize & 0b1111_000000_000000) == 0;
 
-        let (_, opponent_eval) = if i >= 4
+        let mut opponent_eval;
+        if i >= 4
             && depth >= 3
             && is_quiet
             && board.attacks & other.king == 0
-            && board.king & other.king == 0
+            && board.king & other.attacks == 0
         {
-            search(
+            opponent_eval = search(
                 new_state,
                 depth - 2,
                 -beta,
@@ -259,8 +260,24 @@ pub fn search(
                 nodes,
                 false,
             )
+            .1;
+
+            // Re-search at full depth if the reduced move looks good
+            if -opponent_eval > alpha {
+                opponent_eval = search(
+                    new_state,
+                    depth - 1,
+                    -beta,
+                    -alpha,
+                    stop_flag,
+                    tt,
+                    nodes,
+                    false,
+                )
+                .1;
+            }
         } else {
-            search(
+            opponent_eval = search(
                 new_state,
                 depth - 1,
                 -beta,
@@ -270,7 +287,8 @@ pub fn search(
                 nodes,
                 false,
             )
-        };
+            .1;
+        }
 
         let our_eval = -opponent_eval;
 
@@ -303,7 +321,7 @@ pub fn search(
         }
     }
 
-    if !stop_flag.load(Ordering::Relaxed) {
+    if !stop_flag.load(Ordering::Relaxed) && max_eval.abs() < 900_000 {
         if let Some(m) = best_move {
             let flag = if max_eval >= beta {
                 TTFlag::Beta
