@@ -167,12 +167,8 @@ fn start_uci() {
                     let tt_clone = Arc::clone(&tt);
                     let mut max_depth = if state.endgame > 0.75 { 8 } else { 7 };
 
-                    let target_time = if state.endgame > 0.6 {
-                        calculate_endgame_time(&time_control, state.white_to_move)
-                    // adjust turn field name
-                    } else {
-                        Duration::from_millis(1800)
-                    };
+                    let target_time =
+                        calculate_move_time(&time_control, state.white_to_move, state.endgame);
 
                     // Spawn a new thread for the search
                     thread::spawn(move || {
@@ -284,9 +280,13 @@ fn start_uci() {
     }
 }
 
-fn calculate_endgame_time(time_control: &Option<UciTimeControl>, is_white: bool) -> Duration {
-    const MAX_ENDGAME_TIME: Duration = Duration::from_secs(15);
-    const FALLBACK_TIME: Duration = Duration::from_millis(2000);
+fn calculate_move_time(
+    time_control: &Option<UciTimeControl>,
+    is_white: bool,
+    endgame: f32,
+) -> Duration {
+    const FALLBACK_TIME: Duration = Duration::from_millis(1800);
+    const MOVE_OVERHEAD_MS: u64 = 50; // buffer for UCI/thread latency
 
     match time_control {
         Some(UciTimeControl::TimeLeft {
@@ -307,26 +307,48 @@ fn calculate_endgame_time(time_control: &Option<UciTimeControl>, is_white: bool)
                 return FALLBACK_TIME;
             };
 
-            // Note: vampirc-uci uses chrono::Duration; convert to std::time::Duration
             let rem_ms = rem.num_milliseconds().max(0) as u64;
             let inc_ms = increment
                 .map(|i| i.num_milliseconds().max(0) as u64)
                 .unwrap_or(0);
 
-            // Use moves_to_go if provided, otherwise assume ~20 moves left in endgame (5% of time)
-            let mtg = moves_to_go.unwrap_or(20).max(1) as u64;
+            // just making sure not to use the last few ms so that in case of slow internet it
+            // doesn't loose
+            let usable_ms = rem_ms.saturating_sub(MOVE_OVERHEAD_MS);
 
-            // Allocate (1 / mtg) of remaining time + half the increment
-            let allocated_ms = (rem_ms / mtg) + (inc_ms / 2);
+            let (allocated_ms, safe_cap_ms) = match moves_to_go {
+                Some(mtg) => {
+                    // gets the mtg from the uci
+                    let mtg = (*mtg as u64).max(1);
+                    let alloc = (usable_ms / mtg) + (inc_ms * 3 / 4);
+                    let cap = (usable_ms * 80) / 100;
+                    (alloc, cap)
+                }
+                None => {
+                    // estimate the moves to go
+                    let phase = endgame.clamp(0.0, 1.0);
+                    let est_moves = (35.0 - 15.0 * phase) as u64;
+                    let alloc = (usable_ms / est_moves) + (inc_ms * 3 / 4);
+                    // rather give little time
+                    let cap = (usable_ms / 4).max(inc_ms);
+                    (alloc, cap)
+                }
+            };
 
-            // Never spend more than 80% of remaining time or 10 seconds
-            let safe_cap_ms = (rem_ms * 80) / 100;
-            Duration::from_millis(allocated_ms.min(safe_cap_ms)).min(MAX_ENDGAME_TIME)
+            let max_time = if endgame > 0.6 {
+                Duration::from_secs(10)
+            } else {
+                Duration::from_secs(5)
+            };
+
+            Duration::from_millis(allocated_ms.min(safe_cap_ms).min(usable_ms).max(10))
+                .min(max_time)
         }
         Some(UciTimeControl::MoveTime(mt)) => {
             let ms = mt.num_milliseconds().max(0) as u64;
-            Duration::from_millis(ms).min(MAX_ENDGAME_TIME)
+            Duration::from_millis(ms.saturating_sub(MOVE_OVERHEAD_MS).max(10))
         }
+        Some(UciTimeControl::Infinite) => Duration::from_secs(60 * 60),
         _ => FALLBACK_TIME,
     }
 }
