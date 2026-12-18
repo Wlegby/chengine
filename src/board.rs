@@ -583,7 +583,7 @@ impl State {
             if from.abs_diff(to) == 2 {
                 let shift = if self.white_to_move { 0 } else { 56 };
 
-                color_board.castled = 5;
+                color_board.castled = 30;
 
                 if from < to {
                     // king-side
