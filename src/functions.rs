@@ -173,9 +173,7 @@ pub fn search(
         return (None, state.evaluate());
     }
 
-    if !is_root
-        && (state.half_move_clock >= 99 || state.is_threefold_repetition() || state.is_draw())
-    {
+    if !is_root && (state.half_move_clock >= 99 || state.is_repetition() || state.is_draw()) {
         return (None, 0);
     }
 

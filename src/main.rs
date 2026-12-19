@@ -109,6 +109,9 @@ fn start_uci() {
             UciMessage::UciNewGame => {
                 // Reset the board to the standard starting position
                 state = State::default();
+                num_moves = 0;
+                tree_search = false;
+                default_startposition = true;
             }
             UciMessage::Position {
                 startpos,

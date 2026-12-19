@@ -211,27 +211,6 @@ impl State {
         false
     }
 
-    pub fn is_threefold_repetition(&self) -> bool {
-        // if less than 4 moves it's impossible
-        if self.history_idx < 4 {
-            return false;
-        }
-
-        let mut repetitions = 1; // It appears once on the current board
-
-        // We only need to check the history up to the current half_move_clock
-        for i in 0..self.half_move_clock {
-            if self.pos_history[i] == self.hash {
-                repetitions += 1;
-                if repetitions >= 3 {
-                    return true;
-                }
-            }
-        }
-
-        false
-    }
-
     pub fn calculate_initial_hash(&self) -> u64 {
         let mut hash = 0;
 
@@ -295,7 +274,7 @@ impl State {
     }
 
     pub fn evaluate(&self) -> i32 {
-        if self.is_threefold_repetition() || self.is_draw() || self.is_practical_draw() {
+        if self.is_repetition() || self.is_draw() || self.is_practical_draw() {
             return 0;
         }
 
