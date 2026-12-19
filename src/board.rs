@@ -275,6 +275,25 @@ impl State {
 
         hash
     }
+
+    pub fn is_repetition(&self) -> bool {
+        if self.history_idx < 4 {
+            return false;
+        }
+
+        let mut i = self.history_idx - 2;
+        loop {
+            if self.pos_history[i] == self.hash {
+                return true;
+            }
+            if i < 2 {
+                break;
+            }
+            i -= 2;
+        }
+        false
+    }
+
     pub fn evaluate(&self) -> i32 {
         if self.is_threefold_repetition() || self.is_draw() || self.is_practical_draw() {
             return 0;
@@ -295,10 +314,10 @@ impl State {
         black_count += (number_attacking_black - number_defended_white) * 100;
         white_count += (number_attacking_white - number_defended_black) * 100;
 
-        if self.white.attacks & EMPTY_PSEUDO_KING[self.black.king.count_zeros() as usize] != 0 {
+        if self.white.attacks & EMPTY_PSEUDO_KING[self.black.king.trailing_zeros() as usize] != 0 {
             white_count += 100
         }
-        if self.black.attacks & EMPTY_PSEUDO_KING[self.white.king.count_zeros() as usize] != 0 {
+        if self.black.attacks & EMPTY_PSEUDO_KING[self.white.king.trailing_zeros() as usize] != 0 {
             black_count += 100
         }
 
@@ -659,7 +678,7 @@ impl State {
         } else {
             self.half_move_clock += 1;
             self.history_idx += 1;
-            self.pos_history[self.history_idx] = self.hash;
+            self.pos_history[self.history_idx.min(99)] = self.hash;
         }
     }
 

@@ -173,7 +173,9 @@ pub fn search(
         return (None, state.evaluate());
     }
 
-    if state.half_move_clock >= 99 || state.is_threefold_repetition() || state.is_draw() {
+    if !is_root
+        && (state.half_move_clock >= 99 || state.is_threefold_repetition() || state.is_draw())
+    {
         return (None, 0);
     }
 
@@ -184,7 +186,7 @@ pub fn search(
         let entry = tt.get_entry(tt_index);
         if entry.hash == state.hash {
             tt_move = Some(entry.best_move);
-            if entry.depth >= depth {
+            if !is_root && entry.depth >= depth {
                 match entry.flag {
                     TTFlag::Exact => return (Some(entry.best_move), entry.score),
                     TTFlag::Alpha if entry.score <= alpha => return (Some(entry.best_move), alpha),
