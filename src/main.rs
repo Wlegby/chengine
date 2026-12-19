@@ -348,7 +348,7 @@ fn calculate_move_time(
             let ms = mt.num_milliseconds().max(0) as u64;
             Duration::from_millis(ms.saturating_sub(MOVE_OVERHEAD_MS).max(10))
         }
-        Some(UciTimeControl::Infinite) => Duration::from_secs(60 * 60),
+        Some(UciTimeControl::Infinite) => Duration::from_secs(10),
         _ => FALLBACK_TIME,
     }
 }
