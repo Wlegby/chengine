@@ -295,10 +295,10 @@ impl State {
         black_count += (number_attacking_black - number_defended_white) * 100;
         white_count += (number_attacking_white - number_defended_black) * 100;
 
-        if self.white.attacks & self.black.king != 0 {
+        if self.white.attacks & EMPTY_PSEUDO_KING[self.black.king.count_zeros() as usize] != 0 {
             white_count += 100
         }
-        if self.black.attacks & self.white.king != 0 {
+        if self.black.attacks & EMPTY_PSEUDO_KING[self.white.king.count_zeros() as usize] != 0 {
             black_count += 100
         }
 
