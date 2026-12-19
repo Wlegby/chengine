@@ -205,7 +205,7 @@ fn start_uci() {
                         let deadline = time_start + target_time;
                         let mut nodes = 0;
 
-                        while depth < max_depth {
+                        while depth < max_depth && depth < 64 {
                             let next_move = search(
                                 state,
                                 depth,
