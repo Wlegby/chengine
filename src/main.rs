@@ -58,13 +58,24 @@ fn launch_perft() {
         let moves = state.get_moves();
 
         for m in moves {
-            total_moves += perft(depth - 1, state.post_move(m));
+            let next = state.post_move(m);
+            let expected = next.calculate_initial_hash();
+            if next.hash != expected {
+                panic!(
+                    "Hash mismatch after move {} (diff={:#018x})",
+                    move_to_uci(m),
+                    next.hash ^ expected
+                );
+            }
+            total_moves += perft(depth - 1, next);
         }
 
         total_moves
     }
 
-    let mut state = State::default();
+    let mut state =
+        State::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+    state.hash = state.calculate_initial_hash();
 
     for depth in 1..10 {
         let num_leaf = perft(depth, state);
@@ -141,7 +152,7 @@ fn start_uci() {
                 is_self_white = state.white_to_move;
             }
             UciMessage::Go { time_control, .. } => {
-                if num_moves == 0 && !tree_search && default_startposition {
+                if num_moves == 0 && !tree_search && default_startposition && false {
                     let mut rng = rand::rng();
                     let m = *[
                         "g1f3", "c2c4", "g2g3", "b2b3", "f2f4", "b1c3", "b2b4", "e2e3", "a2a3",

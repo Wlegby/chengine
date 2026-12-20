@@ -214,22 +214,27 @@ impl State {
     pub fn calculate_initial_hash(&self) -> u64 {
         let mut hash = 0;
 
-        // 1. Pieces
         for sq in 0..64 {
             if let Some(piece) = self.pieces_list[sq] {
-                // white is 1
-                let color_idx = if piece.white { 1 } else { 0 };
+                let color_idx = piece.white as usize;
                 let piece_idx = piece._type.to_index();
                 hash ^= ZOBRIST.pieces[color_idx][piece_idx][sq];
             }
         }
 
-        // 2. Side to move
+        if self.white.king != 0 {
+            let w_king_sq = self.white.king.trailing_zeros() as usize;
+            hash ^= ZOBRIST.pieces[1][PType::King.to_index()][w_king_sq];
+        }
+        if self.black.king != 0 {
+            let b_king_sq = self.black.king.trailing_zeros() as usize;
+            hash ^= ZOBRIST.pieces[0][PType::King.to_index()][b_king_sq];
+        }
+
         if !self.white_to_move {
             hash ^= ZOBRIST.side_to_move;
         }
 
-        // 3. Castling
         let mut castling_idx = 0;
         if self.white.castle_k {
             castling_idx |= 1;
@@ -245,11 +250,9 @@ impl State {
         }
         hash ^= ZOBRIST.castling[castling_idx];
 
-        // 4. En Passant
         if self.en_passant != 0 {
             let ep_sq = self.en_passant.trailing_zeros() as usize;
-            let file = ep_sq % 8; // We only need the file (A-H) for Zobrist
-            hash ^= ZOBRIST.en_passant[file];
+            hash ^= ZOBRIST.en_passant[ep_sq % 8];
         }
 
         hash
@@ -448,6 +451,13 @@ impl State {
             63 => self.black.castle_k = false,
             _ => {}
         }
+        match to {
+            0 => self.white.castle_q = false,
+            7 => self.white.castle_k = false,
+            56 => self.black.castle_q = false,
+            63 => self.black.castle_k = false,
+            _ => {}
+        }
 
         let mut castling_idx = 0;
         if self.white.castle_k {
@@ -582,6 +592,9 @@ impl State {
                 let shift = if self.white_to_move { 0 } else { 56 };
 
                 color_board.castled = 30;
+
+                self.hash ^=
+                    ZOBRIST.pieces[self.white_to_move as usize][PType::King.to_index()][to];
 
                 if from < to {
                     // king-side
