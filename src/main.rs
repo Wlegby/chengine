@@ -152,7 +152,7 @@ fn start_uci() {
                 is_self_white = state.white_to_move;
             }
             UciMessage::Go { time_control, .. } => {
-                if num_moves == 0 && !tree_search && default_startposition && false {
+                /*if num_moves == 0 && !tree_search && default_startposition {
                     let mut rng = rand::rng();
                     let m = *[
                         "g1f3", "c2c4", "g2g3", "b2b3", "f2f4", "b1c3", "b2b4", "e2e3", "a2a3",
@@ -162,7 +162,8 @@ fn start_uci() {
                     .unwrap_or(&"e2e4");
 
                     println!("bestmove {m}");
-                } else if num_moves <= 15 && !tree_search {
+                } else*/
+                if num_moves <= 15 && !tree_search {
                     if let Some(m) = lookup_move(state.hash) {
                         println!("info depth 0 score 0 pv {}", move_to_uci(m));
                         println!("bestmove {}", move_to_uci(m));
