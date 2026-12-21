@@ -62,7 +62,7 @@ pub fn lookup_move(current_zobrist_hash: u64) -> Option<u16> {
     match entries.binary_search_by_key(&current_zobrist_hash, |e| e.position_hash) {
         Ok(index) => {
             let range = entries[index].num_moves;
-            if range == 0 {
+            if range <= 2 {
                 return None;
             }
             let mut choice = rng.random_range(0..range);
@@ -270,7 +270,6 @@ pub fn search(
             )
             .1;
 
-            // Re-search at full depth if the reduced move looks good
             if -opponent_eval > alpha {
                 opponent_eval = search(
                     new_state,
