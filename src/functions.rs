@@ -187,8 +187,12 @@ pub fn search(
             if !is_root && entry.depth >= depth {
                 match entry.flag {
                     TTFlag::Exact => return (Some(entry.best_move), entry.score),
-                    TTFlag::Alpha if entry.score <= alpha => return (Some(entry.best_move), alpha),
-                    TTFlag::Beta if entry.score >= beta => return (Some(entry.best_move), beta),
+                    TTFlag::Alpha if entry.score <= alpha => {
+                        return (Some(entry.best_move), entry.score)
+                    }
+                    TTFlag::Beta if entry.score >= beta => {
+                        return (Some(entry.best_move), entry.score)
+                    }
                     _ => {}
                 }
             }
