@@ -151,7 +151,23 @@ fn start_uci() {
 
                 is_self_white = state.white_to_move;
             }
-            UciMessage::Go { time_control, .. } => {
+            UciMessage::Go {
+                time_control,
+                search_control,
+            } => {
+                let mut depth_given = false;
+
+                let set_depth = if let Some(sc) = search_control {
+                    if let Some(d) = sc.depth {
+                        depth_given = true;
+                        d as u32
+                    } else {
+                        0
+                    }
+                } else {
+                    0
+                };
+
                 /*if num_moves == 0 && !tree_search && default_startposition {
                     let mut rng = rand::rng();
                     let m = *[
@@ -163,7 +179,7 @@ fn start_uci() {
 
                     println!("bestmove {m}");
                 } else*/
-                if num_moves <= 15 && !tree_search {
+                if num_moves <= 15 && !tree_search && !depth_given {
                     if let Some(m) = lookup_move(state.hash) {
                         println!("info depth 0 score 0 pv {}", move_to_uci(m));
                         println!("bestmove {}", move_to_uci(m));
@@ -204,7 +220,11 @@ fn start_uci() {
                             None
                         };
 
-                        println!("going depth {max_depth} (endgame: {})", state.endgame);
+                        println!(
+                            "going depth {} (endgame: {})",
+                            if depth_given { set_depth } else { max_depth },
+                            state.endgame
+                        );
                         moves.sort_unstable_by_key(|&m| {
                             std::cmp::Reverse(score_move(&state, m, None))
                         });
@@ -217,7 +237,9 @@ fn start_uci() {
                         let deadline = time_start + target_time;
                         let mut nodes = 0;
 
-                        while depth < max_depth && depth < 64 {
+                        while (depth < max_depth && depth < 64 && !depth_given)
+                            || (depth_given && depth <= set_depth)
+                        {
                             let next_move = search(
                                 state,
                                 depth,
@@ -261,7 +283,7 @@ fn start_uci() {
                                 }
                             }
 
-                            if depth == max_depth - 1 {
+                            if depth == max_depth - 1 && !depth_given {
                                 let dt = time_start.elapsed();
                                 // extend max_depth if it didn't take long enough
                                 if dt < target_time {
