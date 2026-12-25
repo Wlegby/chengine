@@ -51,6 +51,7 @@ pub enum PType {
 // prom   to    from
 pub type Move = u16;
 
+// takes a position, the piece type and a bitboard of all destinations and returns a list of moves based on that
 pub fn get_moves_from_move_board(
     mut move_board: u64,
     idx: u64,
@@ -276,6 +277,8 @@ impl State {
         false
     }
 
+    // who would've guessed, it evaluates a position :O (and gives it a score from -inf to +inf
+    // (more or less))
     pub fn evaluate(&self) -> i32 {
         if self.is_repetition() || self.is_draw() || self.is_practical_draw() {
             return 0;
@@ -365,6 +368,7 @@ impl State {
         self.all_pieces = self.white.all | self.black.all;
     }
 
+    // returns every position of an attacker to a certain square (from a certain side)
     pub fn attackers_to(&self, pos_idx: u64, by_white: bool) -> u64 {
         let mut attackers = 0;
 
@@ -408,6 +412,7 @@ impl State {
         attackers
     }
 
+    // executes a move on the state (idk why this is such a long function, I mean I do, but wtf)
     pub fn make_move(&mut self, _move: Move) {
         let from = _move as usize & 0b111111;
         let to = (_move as usize & (0b111111 << 6)) >> 6;
@@ -715,6 +720,8 @@ impl State {
             endgame,
         }
     }
+
+    // recalculates the endgame score
     pub fn update_endgame(&mut self) {
         let endgame = 1. - ((self.all_pieces.count_ones() as f32 - 5.).max(0.) / 30.);
         self.endgame = endgame;
@@ -726,6 +733,7 @@ impl State {
         EMPTY_PSEUDO_KING[pos_idx as usize] & !board.all
     }
 
+    // gets all pinned pieces from one side
     pub fn get_pins(&self, white: bool) -> Vec<usize> {
         let (king_idx, own_pieces) = if white {
             (self.white.king.trailing_zeros() as usize, self.white.all)
@@ -802,6 +810,8 @@ impl State {
         pins
     }
 
+    // returns a bitboard of destinations for a certain piece and also where it would attack if
+    // there was no king on the board (to see where a king can move later on)
     pub fn get_legal_move_board(&self, pos_idx: u64, piece: PType, white: bool) -> (u64, u64) {
         let (board, king) = if white {
             (self.white.all, self.black.king)
@@ -862,6 +872,7 @@ impl State {
         )
     }
 
+    // specifically returns moves for pawns
     pub fn pawn_moves(&self, pos_idx: u64, white: bool, only_all_attacks: bool) -> u64 {
         let mut moves: u64 = 0;
 
@@ -901,6 +912,7 @@ impl State {
         moves
     }
 
+    // :O get's all moves the current player can play
     pub fn get_moves(&mut self) -> Vec<Move> {
         let mut moves = Vec::new();
         let mut all_w_attacks: u64 = 0;
@@ -1029,6 +1041,7 @@ impl State {
         moves
     }
 
+    // checks if the current player can castle
     pub fn get_castling(&self) -> (bool, bool) {
         let (board, other, shift) = if self.white_to_move {
             (self.white, self.black, 0)

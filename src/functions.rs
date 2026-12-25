@@ -47,6 +47,7 @@ struct BookEntry {
     best_moves: [u16; 20],
 }
 
+// the self-made opening book
 static BOOK_DATA: &[u8] = include_bytes!("../books/opening_book_new.bin");
 
 pub fn lookup_move(current_zobrist_hash: u64) -> Option<u16> {
@@ -76,6 +77,7 @@ pub fn lookup_move(current_zobrist_hash: u64) -> Option<u16> {
     }
 }
 
+// give a score to reward pushing the king to the corner in endgames
 pub fn king_to_corner_endgame(king_square: usize, other_king_square: usize, endgame: f32) -> i32 {
     let (self_x, self_y) = (king_square as i32 % 8, king_square as i32 / 8);
     let (other_x, other_y) = (other_king_square as i32 % 8, other_king_square as i32 / 8);
@@ -92,6 +94,7 @@ pub fn king_to_corner_endgame(king_square: usize, other_king_square: usize, endg
     (eval as f32 * endgame * 2.0) as i32
 }
 
+// a quick scoring function for move ordering
 pub fn score_move(state: &State, m: Move, tt_move: Option<Move>) -> i32 {
     if Some(m) == tt_move {
         return 100_000_000;
@@ -151,6 +154,7 @@ pub fn score_move(state: &State, m: Move, tt_move: Option<Move>) -> i32 {
     score
 }
 
+// the main recursive search function
 pub fn search(
     mut state: State,
     depth: u32,
@@ -216,7 +220,7 @@ pub fn search(
     };
 
     if scored_moves.is_empty() {
-        // Inside search(), when checkmated:
+        // inside search(), when checkmated:
         const MATE_SCORE: i32 = 2_000_000_000;
         let score = if board.king & other.attacks != 0 {
             -(MATE_SCORE - ply as i32)
@@ -359,6 +363,7 @@ pub fn search(
     (best_move, max_eval)
 }
 
+// converts a uci move to a u16 move
 pub fn uci_to_move(uci: &str) -> Move {
     let col_from = match uci.chars().nth(0).expect("Expected valid uci") {
         'a' => 0,
@@ -426,6 +431,7 @@ pub fn uci_to_move(uci: &str) -> Move {
     promotion | to | from
 }
 
+// converts u16 moves to UCI
 pub fn move_to_uci(_move: Move) -> String {
     let (prom, to, from) = (
         _move & (0b1111 << 12),
@@ -463,6 +469,7 @@ pub fn move_to_uci(_move: Move) -> String {
     format!("{}{}{}", idx_to_uci(from), idx_to_uci(to), promotion)
 }
 
+// chooses either the builtin BMI2 pext or the code pext depending on if the hardwares had BMI2
 pub fn pext(blockers: u64, moves: u64) -> u64 {
     if is_x86_feature_detected!("bmi2") {
         unsafe {
@@ -483,6 +490,8 @@ pub fn pext(blockers: u64, moves: u64) -> u64 {
     }
 }
 
+// removes the last square of it's slide by removing all borders (except when the starting square is
+// on a border itself)
 pub const fn remove_border_rook(board: u64, idx: u8) -> u64 {
     let a: u64 = 0x0101010101010101;
     let h: u64 = a << 7;
@@ -530,6 +539,7 @@ pub const fn remove_border(board: u64) -> u64 {
     board & !border
 }
 
+// translates fen position notation to square indices
 pub fn fen_pos_notation_to_sq_index(pos: &str) -> u64 {
     if pos.len() != 2 {
         panic!("Invalid position");
@@ -555,6 +565,7 @@ pub fn fen_pos_notation_to_sq_index(pos: &str) -> u64 {
     (col + row * 8) as u64 // the idx
 }
 
+// translates fen positions to bitboards
 pub fn fen_positions_to_bitboards(
     fen: &str,
     pieces: &mut [Option<Piece>; 64],

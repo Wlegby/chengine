@@ -5,26 +5,32 @@ use crate::{
     functions::{remove_border, remove_border_rook},
 };
 
+// I the same as below, but both black and white merged (for some reason)
 const PSEUDO_PAWN_ATTACK: ([u64; 64], [u64; 64]) = get_pseudo_pawn_attack();
 
+// bitboard of where a pawn attack destination is for each square
 pub const WHITE_EMPTY_PSEUDO_PAWN_ATTACK: [u64; 64] = PSEUDO_PAWN_ATTACK.0;
 pub const BLACK_EMPTY_PSEUDO_PAWN_ATTACK: [u64; 64] = PSEUDO_PAWN_ATTACK.1;
 
+// bitboards of where the pieces can move form each square
 pub const EMPTY_PSEUDO_ROOK: [u64; 64] = generate_pseudo_rook();
 pub const EMPTY_PSEUDO_BISHOP: [u64; 64] = generate_pseudo_bishop();
 pub const EMPTY_PSEUDO_KNIGHT: [u64; 64] = generate_pseudo_knight();
 pub const EMPTY_PSEUDO_KING: [u64; 64] = generate_pseudo_king();
 
+// the move u16 of castling
 pub const WHITE_KING_CASTLE: u16 = 0b110_000100;
 pub const WHITE_QUEEN_CASTLE: u16 = 0b10_000100;
 pub const BLACK_KING_CASTLE: u16 = 0b111110_111100;
 pub const BLACK_QUEEN_CASTLE: u16 = 0b111010_111100;
 
+// the promotion flag for each piece type
 pub const PROMOTION_QUEEN: u16 = 0b1 << 12;
 pub const PROMOTION_ROOK: u16 = 0b10 << 12;
 pub const PROMOTION_BISHOP: u16 = 0b11 << 12;
 pub const PROMOTION_KNIGHT: u16 = 0b100 << 12;
 
+// lists of positional scores for each piece
 pub const WHITE_PAWN: [i32; 64] = [
     0, 0, 0, 0, 0, 0, 0, 0, // Rank 1
     5, 10, 10, -20, -20, 10, 10, 5, // Rank 2
@@ -170,7 +176,7 @@ pub struct ZobristKeys {
 }
 
 const fn generate_zobrist() -> ZobristKeys {
-    // A simple XORshift PRNG to generate random numbers at compile time
+    // random number generation from a seed using xor
     let mut seed: u64 = 0x98f1071585ceeb0a;
 
     let mut pieces = [[[0; 64]; 6]; 2];
@@ -232,7 +238,7 @@ const fn init_ray_between() -> ([[u64; 64]; 64], [[u64; 64]; 64]) {
     while sq1 < 64 {
         let mut sq2 = 0;
         while sq2 < 64 {
-            // Skip if squares are the same to avoid 0-step infinite loops
+            // skip if it's the same square to avid infinit loop
             if sq1 != sq2 {
                 let r1 = (sq1 / 8) as i8;
                 let f1 = (sq1 % 8) as i8;

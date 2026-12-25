@@ -17,6 +17,7 @@ pub struct TTEntry {
     pub best_move: Move,
 }
 
+// transposition table setup
 #[derive(Debug, Default, Clone)]
 pub struct TT {
     entries: Vec<TTEntry>,

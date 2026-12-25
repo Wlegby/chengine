@@ -11,12 +11,12 @@ pub const EMPTY_PSEUDO_KING: [u64; 64] = generate_pseudo_king();
 fn build_into_versions() {
     let archive_dir = Path::new("engines_archive");
 
-    // Ensure the archive directory exists
+    // make sure the dir exisits
     if !archive_dir.exists() {
         fs::create_dir_all(archive_dir).unwrap();
     }
 
-    // 2. Scan the archive folder to find the highest 'version_X'
+    // looks for the highest version
     let mut max_version = 0;
     if let Ok(entries) = fs::read_dir(archive_dir) {
         for entry in entries.flatten() {
@@ -36,39 +36,34 @@ fn build_into_versions() {
     let next_version = max_version + 1;
     let new_version_name = format!("version_{}", next_version);
 
-    // 3. Inject this version number into your code as an environment variable
-    // This allows your engine's UCI "id name" to print the correct version!
+    // add the version into a env variable so that id name prints correclty (guess what, it doesnt'
+    // work :D)
     println!("cargo:rustc-env=ENGINE_VERSION={}", new_version_name);
 
-    // 4. Instruct Cargo to copy the binary AFTER compilation finishes.
-    // Because build.rs runs *before* the binary is generated, we use a trick:
-    // We tell Cargo to pass the version name downstream so we can copy it,
-    // OR we can trigger a small script copy.
-    // However, the cleanest native Rust way to do a post-build action without external tools
-    // is to write a tiny helper inside your main.rs, or use a custom Cargo runner.
+    // stuff to make it work, forgor how it works
 
-    // To keep it strictly to `cargo b -r`, let's pass the next version to the binary:
     println!("cargo:rustc-env=NEXT_VERSION_NUM={}", next_version);
 }
 
 fn main() {
     build_into_versions();
 
-    // 1. Tell Cargo to rerun this script if build.rs changes
+    // only run if build.rs changes
     println!("cargo:rerun-if-changed=build.rs");
 
-    // 2. Get the output directory where Cargo wants us to put generated files
+    // outptu directory when we generate files
     let out_dir = env::var_os("OUT_DIR").unwrap();
     let dest_path = Path::new(&out_dir).join("tables.rs");
 
-    // 3. Generate the data using your existing functions
+    // generate the tables using the given functions (done here so that rust-analyzer doesn't try to
+    // actually load the 2MB block of numbers into nvim)
     let blocked_rook = generate_blocker_rook();
     let blocked_bishop = generate_blocker_bishop();
 
-    // 4. Format the data as Rust source code
+    // make it to rust sourcecode looking stuff
     let mut out = String::new();
 
-    // Write BLOCKED_ROOK
+    // write the stuff
     out.push_str("pub const BLOCKED_ROOK: [[u64; 4096]; 64] = [\n");
     for sq in 0..64 {
         out.push_str("    [\n");
@@ -79,7 +74,6 @@ fn main() {
     }
     out.push_str("];\n\n");
 
-    // Write BLOCKED_BISHOP
     out.push_str("pub const BLOCKED_BISHOP: [[u64; 512]; 64] = [\n");
     for sq in 0..64 {
         out.push_str("    [\n");
@@ -90,7 +84,7 @@ fn main() {
     }
     out.push_str("];\n");
 
-    // 5. Write the formatted string to the file
+    // write it to a file
     fs::write(&dest_path, out).unwrap();
 }
 

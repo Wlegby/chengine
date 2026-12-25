@@ -38,6 +38,7 @@ fn main() {
     // launch_perft();
 }
 
+// helpful debug function to debug specific positions
 fn debug() {
     let mut state = State::from_fen("k7/2p5/5p2/3N4/1P6/4P3/8/K7 w - - 0 1");
 
@@ -47,6 +48,8 @@ fn debug() {
     display_bit_board(a);
 }
 
+// launches the perft to check for differences to the true one (also checks for zobrist hashing
+// mistakes)
 fn launch_perft() {
     fn perft(depth: u32, mut state: State) -> u32 {
         if depth == 0 {
@@ -93,7 +96,7 @@ fn start_uci() {
     let mut tree_search = false;
     let mut default_startposition = true;
 
-    // Create a shared atomic flag to signal when to stop searching
+    // shared atomic flag for the thread that runs the search
     let stop_search = Arc::new(AtomicBool::new(false));
 
     for line in stdin.lock().lines() {
@@ -118,7 +121,7 @@ fn start_uci() {
                 println!("readyok");
             }
             UciMessage::UciNewGame => {
-                // Reset the board to the standard starting position
+                // resets the board to the standard starting position
                 state = State::default();
                 num_moves = 0;
                 tree_search = false;
@@ -129,8 +132,8 @@ fn start_uci() {
                 fen,
                 moves: uci_moves,
             } => {
-                // Update your internal board.
-                // If the GUI sends a custom FEN, load it. Otherwise, load startpos.
+                // updates the internal board
+                // and loads the custom fen if it's given, elese default position
                 if let Some(custom_fen) = fen {
                     default_startposition = false;
                     state = State::from_fen(&custom_fen.to_string());
@@ -192,7 +195,7 @@ fn start_uci() {
                 if tree_search {
                     let mut state_clone = state.clone();
                     let stop_search_clone = Arc::clone(&stop_search);
-                    // Reset the stop flag
+                    // resets the stop flag before starting the search
                     stop_search_clone.store(false, Ordering::Relaxed);
                     let tt_clone = Arc::clone(&tt);
                     let mut max_depth = if state.endgame > 0.75 { 8 } else { 7 };
@@ -200,7 +203,8 @@ fn start_uci() {
                     let target_time =
                         calculate_move_time(&time_control, state.white_to_move, state.endgame);
 
-                    // Spawn a new thread for the search
+                    // spawns a new thread for the search so that the UCI command receiver is still
+                    // active
                     thread::spawn(move || {
                         let mut rng = rand::rng();
                         let mut moves = state_clone.get_moves();
@@ -252,18 +256,17 @@ fn start_uci() {
                                 0,
                             );
 
-                            // If we were interrupted by a `stop` command, discard the
-                            // incomplete results of this depth and break out.
+                            // if stop is given, discard the incomplete depth
                             if stop_search_clone.load(Ordering::Relaxed) {
                                 break;
                             }
 
-                            // Otherwise, record the completed depth's best move
+                            // save the best move
                             if let (Some(m), eval) = next_move {
                                 best_move = Some(m);
                                 final_eval = eval;
 
-                                // print the info
+                                // print the debug info
                                 let score_string = format_uci_score(final_eval);
                                 let move_str = move_to_uci(m);
                                 let dt = Instant::now() - time_start;
@@ -293,7 +296,7 @@ fn start_uci() {
                             depth += 1;
                         }
 
-                        // Print the best move found before being stopped (or after full depth)
+                        //prints best move after full depth search
                         if let Some(m) = best_move {
                             println!("bestmove {}", move_to_uci(m));
                         } else if let Some(&fallback_move) = moves.choose(&mut rng) {
@@ -302,12 +305,12 @@ fn start_uci() {
                     });
                 }
             }
+            // stops the search
             UciMessage::Stop => {
-                // Tell the search thread to abort
                 stop_search.store(true, Ordering::Relaxed);
             }
             UciMessage::Quit => {
-                // Ensure we clean up search before exiting
+                // idk stops search if quitting so that no thread is just runing around loosely
                 stop_search.store(true, Ordering::Relaxed);
                 return;
             }
